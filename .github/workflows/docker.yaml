@@ -40,7 +40,7 @@ jobs:
         env:
           TAG: ${{ inputs.tag }}
         run: bash scripts/set-version.sh "${TAG#v}"
-      - uses: taiki-e/install-action@cfdb7ed4ccc7c7dce37759eae89dc5674b469b39 # v2.90.3
+      - uses: taiki-e/install-action@fe3acb53a98b62c772db35de75ce0e4595e7ca8c # v2.90.8
         with:
           tool: trivy@0.76.2
       - name: Lint, build, scan, and test the image
