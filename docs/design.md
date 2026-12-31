@@ -31,20 +31,40 @@ can tell which parts are deliberate and which are examples.
   `unwrap`, `dbg!`, and `print!` outside tests. `clippy.toml` relaxes these
   rules for tests.
 - Every gate runs from a `make` target, and CI calls the same targets, so local
-  and CI results match.
+  and CI results match. Tool versions live only in `.config/tools.env`, because
+  versions repeated in the `Makefile` and the workflows drift apart.
 - Security scanning runs on a schedule as well as on changes, because new
-  advisories appear without code changes.
+  advisories appear without code changes. For the same reason these findings
+  only warn on pull requests and fail on `main`, in the weekly run, and on
+  release. When they failed everywhere, a yanked crate and a base image CVE at
+  the same time blocked every update, because each Dependabot pull request fixed
+  only one of them. Checks that depend only on the change always fail. See
+  [Security gates](ci-cd.md#security-gates).
+- `ci-ok` is the only `ci` job to require in a ruleset, so changing the test
+  matrix does not change the repository settings.
+
+## Knowledge for AI agents
+
+- `AGENTS.md` is the single entry point, because most coding agents read it.
+  `CLAUDE.md` only imports it for Claude Code.
+- `AGENTS.md` is loaded into every session, so it stays short: a map, invariants,
+  and recipes. Reasons belong on this page and procedures on the other pages in
+  `docs/`, which people and agents share. Nothing is maintained twice.
+- `make docs-check` fails on broken links, missing headings, and unknown `make`
+  targets, so renames cannot silently make the documentation wrong. Version
+  numbers are left out of the text because no check can keep them current.
 
 ## Choosing stable components
 
 - Only widely adopted crates with conservative MSRVs are used. The pinned
-  toolchain is the latest stable patch release, and the MSRV (1.85, the first
+  toolchain is the latest stable patch release, and the MSRV (the first
   release with edition 2024) is tested separately. Cargo's MSRV-aware resolver
   keeps `Cargo.lock` compatible with it.
 - Dependabot waits 7 days before proposing new releases, which leaves time for
-  regressions and compromised releases to be caught upstream.
+  regressions and compromised releases to be caught upstream. Manual updates
+  follow the same rule.
 - Actions are pinned to commit SHAs and base images to digests. Tools are
-  installed with checksum verification (`taiki-e/install-action`, or an
+  installed in CI with checksum verification (`taiki-e/install-action`, or an
   explicit `sha256sum` for actionlint) instead of `curl | sh`.
 - Same-repository reusable workflows use the `./` form rather than the newer
   `$/` syntax until actionlint and GitHub Enterprise Server support it.
@@ -69,7 +89,10 @@ can tell which parts are deliberate and which are examples.
   committed changelog, which avoids merge conflicts and a release bot with
   write access.
 - The release workflows do not use caches (zizmor `cache-poisoning`). Binaries
-  get a `SHA256SUMS` file and a build provenance attestation. Images get
+  get a `SHA256SUMS` file, and provenance and SBOM attestations. The provenance
+  bundle is also a release asset, so downloads can be verified without the
+  attestations API. The SBOM is generated in a separate job with read-only
+  permissions. Images get
   BuildKit SBOM and provenance plus a GitHub attestation pushed to GHCR.
 - Multi-arch images are built under QEMU for simplicity. If build time becomes
   a problem, build each platform on a native runner and merge the manifests.

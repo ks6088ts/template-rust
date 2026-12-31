@@ -138,10 +138,39 @@ jobs:
           path: dist/*
           if-no-files-found: error
 
+  sbom:
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ needs.prepare.outputs.tag }}
+          persist-credentials: false
+      - name: Set the version from the tag
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: bash scripts/set-version.sh "$VERSION"
+      - uses: ./.github/actions/install-tools
+        with:
+          tools: trivy
+      - name: Generate the SBOM
+        env:
+          TAG: ${{ needs.prepare.outputs.tag }}
+        run: make sbom SBOM_FILE="$BIN_NAME-$TAG.cdx.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist-sbom
+          path: "*.cdx.json"
+          if-no-files-found: error
+
   docker:
-    needs: [prepare, build]
+    needs: [prepare, build, sbom]
     uses: ./.github/workflows/docker.yaml
     permissions:
+      artifact-metadata: write
       attestations: write
       contents: read
       id-token: write
@@ -156,7 +185,7 @@ jobs:
   # are immutable when immutable releases are enabled, and users never see a
   # release with missing assets.
   publish:
-    needs: [prepare, build, docker]
+    needs: [prepare, build, sbom, docker]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -173,9 +202,22 @@ jobs:
         working-directory: dist
         run: sha256sum -- * > SHA256SUMS
       - name: Attest build provenance
-        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        id: provenance
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-checksums: dist/SHA256SUMS
+      - name: Attest the SBOM of the binaries
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: |
+            dist/*.tar.gz
+            dist/*.zip
+          sbom-path: dist/${{ env.BIN_NAME }}-${{ needs.prepare.outputs.tag }}.cdx.json
+      - name: Add the provenance bundle to the release assets
+        env:
+          BUNDLE: ${{ steps.provenance.outputs.bundle-path }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+        run: cp "$BUNDLE" "dist/$BIN_NAME-$TAG.intoto.jsonl"
       - name: Create or update the draft release
         env:
           GH_TOKEN: ${{ github.token }}

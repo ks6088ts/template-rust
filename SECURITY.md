@@ -20,7 +20,9 @@ You can expect an initial response within a few business days.
   OpenSSF Scorecard; the repository and container image are scanned by Trivy.
 - GitHub Actions are pinned to full commit SHAs, and container base images are
   pinned to digests.
-- Release binaries and container images carry
+- New advisories and image vulnerabilities are also checked weekly.
+- Release binaries have a CycloneDX SBOM, and container images have an SBOM from
+  BuildKit. Both carry
   [build provenance attestations](https://docs.github.com/en/actions/security-for-github-actions/using-artifact-attestations).
   Verify them with:
 

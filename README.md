@@ -34,6 +34,7 @@ the development tools, and it gives access to the host's Docker. See
 - [Releasing](docs/release.md)
 - [Using this template](docs/using-this-template.md): renaming and maintenance
 - [Design notes](docs/design.md)
+- [AGENTS.md](AGENTS.md): context and rules for AI coding agents
 - [Contributing](CONTRIBUTING.md) and [security policy](SECURITY.md)
 
 ## License

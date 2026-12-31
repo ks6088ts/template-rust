@@ -31,24 +31,15 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      - uses: taiki-e/install-action@cfdb7ed4ccc7c7dce37759eae89dc5674b469b39 # v2.90.3
+      - uses: ./.github/actions/install-tools
         with:
-          tool: cargo-machete@0.9.2,typos@1.52.0,zizmor@1.32.0
-      - name: Install actionlint v1.7.12
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release download v1.7.12 --repo rhysd/actionlint \
-            --pattern 'actionlint_1.7.12_linux_amd64.tar.gz' \
-            --output "$RUNNER_TEMP/actionlint.tar.gz"
-          printf '%s  %s\n' '8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8' "$RUNNER_TEMP/actionlint.tar.gz" | sha256sum --check
-          tar -xzf "$RUNNER_TEMP/actionlint.tar.gz" -C "$RUNNER_TEMP" actionlint
-          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+          tools: actionlint cargo-machete typos zizmor
       - run: make format-check
       - run: make lint
       - run: make doc-check
       - run: make spell
       - run: make machete
+      - run: make docs-check
       - name: Lint workflows
         env:
           GH_TOKEN: ${{ github.token }}
@@ -76,9 +67,9 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      - uses: taiki-e/install-action@cfdb7ed4ccc7c7dce37759eae89dc5674b469b39 # v2.90.3
+      - uses: ./.github/actions/install-tools
         with:
-          tool: cargo-nextest@0.9.151
+          tools: cargo-nextest
       # GNU Make is not guaranteed on Windows runners, so call Cargo directly (same as `make test`).
       - name: Run unit and CLI tests
         run: cargo nextest run --workspace --all-features --locked --profile ci
@@ -124,9 +115,9 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      - uses: taiki-e/install-action@cfdb7ed4ccc7c7dce37759eae89dc5674b469b39 # v2.90.3
+      - uses: ./.github/actions/install-tools
         with:
-          tool: cargo-llvm-cov@0.9.1,cargo-nextest@0.9.151
+          tools: cargo-llvm-cov cargo-nextest
       - name: Measure coverage
         run: make coverage NEXTEST_PROFILE=ci
       - name: Write coverage summary
@@ -141,3 +132,20 @@ jobs:
         with:
           name: lcov
           path: lcov.info
+
+  # Single check to require in the branch ruleset, independent of the matrix.
+  ci-ok:
+    if: ${{ always() }}
+    needs: [lint, test, msrv, coverage]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Require every job to succeed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Job results: $RESULTS"
+          for result in $RESULTS; do
+            [[ "$result" == "success" ]] || exit 1
+          done

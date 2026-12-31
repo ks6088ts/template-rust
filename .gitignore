@@ -16,3 +16,6 @@ target/
 lcov.info
 *.profraw
 junit.xml
+
+# Generated SBOM
+*.cdx.json
