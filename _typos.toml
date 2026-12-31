@@ -1,3 +1,7 @@
 # typos configuration: https://github.com/crate-ci/typos/blob/master/docs/reference.md
 [files]
 extend-exclude = ["Cargo.lock"]
+
+[default.extend-words]
+# File extension of in-toto provenance bundles.
+intoto = "intoto"

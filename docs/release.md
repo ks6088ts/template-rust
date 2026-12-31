@@ -15,12 +15,16 @@
      matches the tag, then creates archives for `x86_64`/`aarch64` Linux
      (glibc), `x86_64`/`aarch64` macOS, and `x86_64` Windows, and runs
      `--version` on the binaries the runner can execute.
+   - `sbom` writes a CycloneDX SBOM from `Cargo.lock`. It lists every locked
+     crate, including development and platform-specific dependencies, so it is a
+     superset of what each binary contains.
    - `docker` calls [`docker.yaml`](../.github/workflows/docker.yaml), which
      builds with the same version and pushes `linux/amd64` and `linux/arm64`
      images to `ghcr.io/<owner>/<repo>:X.Y.Z` (and Docker Hub when configured).
      Stable versions also get the `latest` tag. Prereleases do not.
-   - `publish` adds `SHA256SUMS` and a build provenance attestation, uploads
-     everything to a **draft** release with
+   - `publish` adds `SHA256SUMS`, attests the build provenance and the SBOM, adds
+     the provenance bundle (`*.intoto.jsonl`), and uploads everything to a
+     **draft** release with
      [generated release notes](https://docs.github.com/en/repositories/releasing-projects-on-github/automatically-generated-release-notes)
      (categorized by pull request label in [`.github/release.yml`](../.github/release.yml)),
      and publishes it only after all assets are attached.
@@ -39,6 +43,13 @@ instead. Nothing is published to crates.io.
 ## Verifying downloads
 
 ```shell
-sha256sum -c SHA256SUMS
-gh attestation verify <file> --repo <owner>/<repo>
+sha256sum --check --ignore-missing SHA256SUMS
+
+# Build provenance and SBOM attestations stored on GitHub
+gh attestation verify <archive> --repo <owner>/<repo>
+gh attestation verify <archive> --repo <owner>/<repo> \
+  --predicate-type https://cyclonedx.org/bom
+
+# The same provenance from the bundle attached to the release
+gh attestation verify <archive> --repo <owner>/<repo> --bundle <name>.intoto.jsonl
 ```

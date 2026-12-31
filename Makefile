@@ -12,15 +12,11 @@ COVERAGE_MIN_LINES ?= 80
 ARGS ?= --help
 # Online audits need GH_TOKEN; CI clears this flag.
 ZIZMOR_FLAGS ?= --offline
+TRIVY_SCANNERS ?= vuln,secret,misconfig
+SBOM_FILE ?= sbom.cdx.json
 
-# Tool versions. Keep in sync with `.github/workflows/*.yaml`.
-CARGO_DENY_VERSION ?= 0.20.2
-CARGO_LLVM_COV_VERSION ?= 0.9.1
-CARGO_MACHETE_VERSION ?= 0.9.2
-CARGO_NEXTEST_VERSION ?= 0.9.151
-TYPOS_VERSION ?= 1.52.0
-ZIZMOR_VERSION ?= 1.32.0
-HADOLINT_VERSION ?= 2.15.1
+# Tool versions, shared with CI.
+include .config/tools.env
 
 # Git and Docker
 GIT_TAG ?= $(shell git describe --tags --abbrev=0 --always | sed 's/^v//')
@@ -97,9 +93,20 @@ spell: ## check spelling (requires typos)
 machete: ## detect unused dependencies (requires cargo-machete)
 	cargo machete
 
+.PHONY: docs-check
+docs-check: ## check links and make targets mentioned in Markdown files
+	bash scripts/check-docs.sh
+
 .PHONY: deny
-deny: ## check advisories, licenses, bans, and sources (requires cargo-deny)
-	cargo deny --locked check
+deny: deny-policy deny-advisories ## run all cargo-deny checks (requires cargo-deny)
+
+.PHONY: deny-policy
+deny-policy: ## check licenses, bans, and sources (changes only with the dependencies)
+	cargo deny --locked check bans licenses sources
+
+.PHONY: deny-advisories
+deny-advisories: ## check RustSec advisories and yanked crates (can change at any time)
+	cargo deny --locked check advisories
 
 .PHONY: lint-workflows
 lint-workflows: ## lint GitHub Actions workflows (requires actionlint and zizmor)
@@ -108,11 +115,15 @@ lint-workflows: ## lint GitHub Actions workflows (requires actionlint and zizmor
 
 .PHONY: scan-fs
 scan-fs: ## scan the repository for vulnerabilities, secrets, and misconfigurations (requires trivy)
-	trivy fs --scanners vuln,secret,misconfig --severity HIGH,CRITICAL --ignore-unfixed \
+	trivy fs --scanners $(TRIVY_SCANNERS) --severity HIGH,CRITICAL --ignore-unfixed \
 		--skip-dirs target --exit-code 1 .
 
+.PHONY: sbom
+sbom: ## write a CycloneDX SBOM of Cargo.lock to SBOM_FILE (requires trivy)
+	trivy fs --format cyclonedx --output "$(SBOM_FILE)" Cargo.lock
+
 .PHONY: check
-check: format-check lint doc-check spell machete deny ## run all static checks
+check: format-check lint doc-check spell machete docs-check deny ## run all static checks
 
 # ---
 # Tests
@@ -185,8 +196,8 @@ docker-scan: ## fail on fixable HIGH/CRITICAL image vulnerabilities (requires tr
 ci-test-docker: ## run Docker CI checks in order, even with parallel make
 	$(MAKE) docker-lint
 	$(MAKE) docker-build
-	$(MAKE) docker-scan
 	$(MAKE) docker-test
+	$(MAKE) docker-scan
 
 # ---
 # Release

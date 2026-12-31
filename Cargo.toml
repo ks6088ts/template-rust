@@ -12,12 +12,12 @@ categories = ["command-line-utilities"]
 publish = false
 
 [dependencies]
-anyhow = "1.0.104"
-clap = { version = "4.6.7", features = ["derive", "env", "wrap_help"] }
-clap_complete = "4.6.11"
-thiserror = "2.0.21"
-tracing = "0.1.44"
-tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
+anyhow = "1.0.105"
+clap = { version = "4.6.10", features = ["derive", "env", "wrap_help"] }
+clap_complete = "4.6.12"
+thiserror = "2.0.27"
+tracing = "0.1.45"
+tracing-subscriber = { version = "0.3.24", features = ["env-filter"] }
 
 [dev-dependencies]
 assert_cmd = "2.2.2"

@@ -1,0 +1,56 @@
+name: Install tools
+description: Installs CI tools in the versions pinned in .config/tools.env.
+
+inputs:
+  tools:
+    description: Space-separated tool names, for example "cargo-nextest typos".
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Resolve pinned versions
+      id: resolve
+      shell: bash
+      env:
+        TOOLS: ${{ inputs.tools }}
+      run: |
+        specs=()
+        for tool in $TOOLS; do
+          key="$(tr 'a-z-' 'A-Z_' <<< "$tool")_VERSION"
+          version=$(sed -n "s/^$key=//p" .config/tools.env)
+          if [[ -z "$version" ]]; then
+            echo "::error::$key is not set in .config/tools.env."
+            exit 1
+          fi
+          if [[ "$tool" == "actionlint" ]]; then
+            echo "actionlint=$version" >> "$GITHUB_OUTPUT"
+          else
+            specs+=("$tool@$version")
+          fi
+        done
+        (IFS=,; echo "specs=${specs[*]}") >> "$GITHUB_OUTPUT"
+
+    - if: ${{ steps.resolve.outputs.specs != '' }}
+      uses: taiki-e/install-action@4fead11d320dd82fe0017341561c0da863a5896b # v2.91.7
+      with:
+        tool: ${{ steps.resolve.outputs.specs }}
+        fallback: none
+
+    # install-action does not support actionlint, so verify its checksum here.
+    - name: Install actionlint
+      if: ${{ steps.resolve.outputs.actionlint != '' }}
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        VERSION: ${{ steps.resolve.outputs.actionlint }}
+      run: |
+        sha256=$(sed -n 's/^ACTIONLINT_LINUX_AMD64_SHA256=//p' .config/tools.env)
+        archive="$RUNNER_TEMP/actionlint.tar.gz"
+        # Already on PATH; install-action uses the same directory.
+        bin_dir="${CARGO_HOME:-$HOME/.cargo}/bin"
+        gh release download "v$VERSION" --repo rhysd/actionlint \
+          --pattern "actionlint_${VERSION}_linux_amd64.tar.gz" --output "$archive"
+        printf '%s  %s\n' "$sha256" "$archive" | sha256sum --check
+        mkdir -p "$bin_dir"
+        tar -xzf "$archive" -C "$bin_dir" actionlint

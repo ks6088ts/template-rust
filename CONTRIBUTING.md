@@ -20,6 +20,9 @@ make lint-workflows  # when changing .github/
 make ci-test-docker  # when changing Dockerfile or runtime behavior
 ```
 
+When a change affects behavior, commands, or a design decision, update `docs/`
+and, if an invariant changes, [AGENTS.md](AGENTS.md) in the same pull request.
+
 ## Commit messages
 
 Use [Conventional Commits](https://www.conventionalcommits.org/). Pull requests

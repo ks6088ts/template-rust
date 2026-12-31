@@ -8,3 +8,4 @@
 - [ ] `make ci-test` passes locally.
 - [ ] Tests cover the change.
 - [ ] Documentation (README, `docs/`, `--help` text) is updated if behavior changed.
+- [ ] `docs/design.md` and `AGENTS.md` are updated if a design decision or invariant changed.
